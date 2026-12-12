@@ -1,0 +1,45 @@
+[
+  {
+    "kind": "cjump",
+    "function": "unpack",
+    "file": "mask.c",
+    "line": 6,
+    "column": 30,
+    "basis": "arithmetic",
+    "instruction": "JCC_1",
+    "select": null,
+    "predicate": null,
+    "unit": "mask.c",
+    "variant": "build",
+    "optimization": "-Os",
+    "target": "x86_64-pc-linux-gnu",
+    "compiler": "clang-18",
+    "record": "records/65fadb715fed9e83ba7c3650.json",
+    "fingerprint": "129be748f201cf54729c8a93ee09b07a9953b5c1a4d15f329da49621c8d3de5a",
+    "changed_line": null,
+    "passes": [
+      {
+        "pass": "InstCombinePass",
+        "level": "IR",
+        "now": [
+          "select"
+        ]
+      },
+      {
+        "pass": "X86 DAG->DAG Instruction Selection (x86-isel)",
+        "level": "machine code",
+        "now": [
+          "select CMOV32rr"
+        ]
+      },
+      {
+        "pass": "X86 cmov Conversion (x86-cmov-conversion)",
+        "level": "machine code",
+        "now": [
+          "branch JCC_1"
+        ]
+      }
+    ],
+    "introduced_by": "X86 cmov Conversion (x86-cmov-conversion)"
+  }
+]

@@ -1,0 +1,81 @@
+name: Test CTgrep
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install compilers and cross headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-18 llvm-18-dev gcc-13-plugin-dev g++ cmake ninja-build meson autoconf automake \
+            libstdc++-13-dev-arm64-cross libstdc++-13-dev-armhf-cross libstdc++-13-dev-riscv64-cross \
+            libstdc++-12-dev-mipsel-cross libstdc++-12-dev-mips-cross libstdc++-13-dev-i386-cross \
+            libstdc++-12-dev-mips64-cross
+      - name: Install from the wheel
+        run: |
+          python3 -m venv "$RUNNER_TEMP/test"
+          echo "$RUNNER_TEMP/test/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/test/bin/python" -m pip install . pytest ruff pyyaml jsonschema
+      - name: Check both native integrations
+        run: |
+          ctgrep doctor --cc clang-18 --cxx clang++-18
+          ctgrep doctor --cc gcc-13 --cxx g++-13
+          python eval/toolchains.py clang-18 gcc-13 --trace
+      - name: Run unit and integration tests
+        env:
+          CTGREP_TEST_GCC: gcc-13
+        run: |
+          ruff check src tests eval/groundtruth eval/toolchains.py
+          ruff format --check src tests eval/groundtruth eval/toolchains.py
+          pytest -q -rs
+          eval/adversarial/run.sh "$RUNNER_TEMP/adversarial"
+      - name: Verify the Clang 18 reference matrix
+        run: python eval/groundtruth/replay.py --versions 18 --out "$RUNNER_TEMP/replay"
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            cc: clang-14
+            packages: clang-14 llvm-14-dev
+          - os: ubuntu-24.04
+            cc: clang-20
+            packages: clang-20 llvm-20-dev
+          - os: ubuntu-24.04
+            cc: gcc-13
+            packages: gcc-13 gcc-13-plugin-dev
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install matching development headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ python3-venv ${{ matrix.packages }}
+      - uses: ./
+        id: smoke
+        env:
+          CC: ${{ matrix.cc }}
+          CFLAGS: -O2
+        with:
+          directory: tests/data
+          base: HEAD
+          artifact-name: ctgrep-${{ matrix.cc }}
+      - name: Verify reports
+        env:
+          REPORT: ${{ steps.smoke.outputs.report }}
+          SARIF: ${{ steps.smoke.outputs.sarif }}
+        run: |
+          jq -e '.status == "pass" and .units == 1 and .inputs.head.method == "Make"' "$REPORT"
+          jq -e '.runs[0].invocations[0].executionSuccessful' "$SARIF"

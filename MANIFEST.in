@@ -1,0 +1,6 @@
+include .dockerignore action.yml CONTRIBUTING.md uv.lock
+include docs/SP27-ctgrep.pdf
+recursive-include examples Makefile *.c
+recursive-include docs *.md *.json *.sarif *.txt
+recursive-include tests *.py *.c Makefile
+recursive-include eval *.py *.sh *.c *.cpp *.tsv *.csv *.md *.json SHA256SUMS Dockerfile

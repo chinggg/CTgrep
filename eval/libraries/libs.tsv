@@ -1,0 +1,6 @@
+# name	commit	url	configure	build ($EXTRA: flags added by run.sh; libraries and commits as in the paper, Section 5.1)
+bearssl	3c04036	https://www.bearssl.org/git/BearSSL		make CONF=Unix CC="$CC" CFLAGS="-W -Wall -fPIC $EXTRA" -k -j16
+libsodium	fd8c876	https://github.com/jedisct1/libsodium	./autogen.sh -s && ./configure --disable-asm --disable-shared CFLAGS="$EXTRA"	make -j16
+wolfssl	f119086	https://github.com/wolfSSL/wolfssl	./autogen.sh && ./configure --disable-asm --disable-shared --enable-jobserver=no --enable-crypttests=no --enable-benchmark=no CFLAGS="$EXTRA"	make -j16
+mbedtls	f68f45c	https://github.com/Mbed-TLS/mbedtls	git submodule update -q --init --recursive	make no_test CC="$CC" CFLAGS="$EXTRA" -j16
+pqclean	2cc6471	https://github.com/PQClean/PQClean		for m in $(find ./crypto_* -name Makefile | grep clean | grep -v mceliece); do make -C $(dirname $m) CC="$CC" EXTRAFLAGS="$EXTRA" -j16 || exit 1; done

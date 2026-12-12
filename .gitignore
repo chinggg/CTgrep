@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+# evaluation clones and local outputs
+.cache/
+results/
+ctgrep-out/
+ctgrep-scan/
+ctgrep-diff/
+
+# Local walkthrough outputs
+/examples/mask/mask.o
+/examples/mask/trace.json

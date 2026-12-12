@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ctgrep"
+version = "2.0.0"
+description = "Check Clang and GCC builds for compiler-induced branches and conditional memory addresses"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/chinggg/CTgrep"
+Documentation = "https://github.com/chinggg/CTgrep/blob/dev/README.md"
+Paper = "https://liuj.ing/papers/SP27-ctgrep.pdf"
+
+[project.scripts]
+ctgrep = "ctgrep.cli:main"
+
+[tool.setuptools.package-data]
+ctgrep = ["native/*.cpp", "native/*.h"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.9", "pyyaml>=6", "jsonschema>=4"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 108
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

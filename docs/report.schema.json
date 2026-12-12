@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CTgrep review report v1",
+  "type": "object",
+  "required": ["schema", "version", "status", "exit_code", "base", "head", "compared", "units", "configs", "totals", "new", "known", "resolved", "notes", "incomplete", "build_failures"],
+  "properties": {
+    "schema": {"const": "ctgrep.report/1"},
+    "version": {"type": "string"},
+    "status": {"enum": ["pass", "review", "regression", "incomplete", "error"]},
+    "exit_code": {"enum": [0, 1, 2]},
+    "base": {"type": ["string", "null"]},
+    "head": {"type": ["string", "null"]},
+    "compared": {"type": "boolean"},
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "base": {"$ref": "#/$defs/input"},
+        "head": {"$ref": "#/$defs/input"}
+      }
+    },
+    "units": {"$ref": "#/$defs/count"},
+    "configs": {"type": "array", "items": {"type": "string"}},
+    "totals": {"type": "object", "additionalProperties": {"$ref": "#/$defs/count"}},
+    "new": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "known": {"$ref": "#/$defs/count"},
+    "resolved": {"$ref": "#/$defs/count"},
+    "notes": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+    "incomplete": {"type": "array", "items": {"$ref": "#/$defs/gap"}},
+    "build_failures": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "input": {
+      "type": "object",
+      "required": ["method", "temporary"],
+      "properties": {"method": {"type": "string"}, "temporary": {"$ref": "#/$defs/count"}}
+    },
+    "count": {"type": "integer", "minimum": 0},
+    "build": {
+      "type": "object",
+      "required": ["unit", "variant", "compiler", "target"],
+      "properties": {
+        "unit": {"type": "string"},
+        "variant": {"type": "string"},
+        "optimization": {"enum": [null, "-O", "-O0", "-O1", "-O2", "-O3", "-Os", "-Oz", "-Og", "-Ofast"]},
+        "compiler": {"type": "string"},
+        "target": {"type": "string"}
+      }
+    },
+    "finding": {
+      "$ref": "#/$defs/build",
+      "required": ["kind", "file", "line", "column", "function", "basis", "instruction", "select", "fingerprint", "record", "changed_line"],
+      "properties": {
+        "kind": {"enum": ["cjump", "mmem"]},
+        "file": {"type": "string"},
+        "line": {"type": "integer", "minimum": 1},
+        "column": {"$ref": "#/$defs/count"},
+        "function": {"type": "string"},
+        "basis": {"enum": ["select", "arithmetic", "predicate"]},
+        "predicate": {
+          "type": ["null", "object"],
+          "required": ["source_parameter", "machine_parameter"],
+          "properties": {
+            "source_parameter": {"type": "integer", "minimum": 1},
+            "machine_parameter": {"type": "integer", "minimum": 1}
+          }
+        },
+        "instruction": {"type": "string"},
+        "select": {
+          "type": ["null", "array"],
+          "minItems": 4,
+          "prefixItems": [{"type": "string"}, {"type": "integer", "minimum": 1}, {"$ref": "#/$defs/count"}, {"type": "string"}],
+          "items": false
+        },
+        "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "record": {"type": "string"},
+        "other_records": {"type": "array", "items": {"type": "string"}},
+        "changed_line": {"type": ["boolean", "null"]},
+        "introduced_by": {"type": ["string", "null"]},
+        "trace_error": {"type": "string"},
+        "passes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["pass", "level", "now"],
+            "properties": {
+              "pass": {"type": "string"},
+              "before": {"type": "boolean"},
+              "level": {"type": "string"},
+              "now": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
+    "gap": {
+      "$ref": "#/$defs/build",
+      "required": ["side", "error"],
+      "properties": {"side": {"enum": ["base", "head"]}, "error": {"type": "string"}}
+    },
+    "note": {
+      "$ref": "#/$defs/build",
+      "required": ["kind", "function", "before", "after"],
+      "properties": {
+        "kind": {"const": "unlocated"},
+        "function": {"type": "string"},
+        "before": {"$ref": "#/$defs/count"},
+        "after": {"$ref": "#/$defs/count"}
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "CTgrep",
+          "version": "2.0.0",
+          "rules": [
+            {
+              "id": "cjump",
+              "shortDescription": {
+                "text": "Conditional branch without a matching condition in the early IR"
+              }
+            },
+            {
+              "id": "mmem",
+              "shortDescription": {
+                "text": "Memory address derived from a conditional move"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "cjump",
+          "level": "warning",
+          "message": {
+            "text": "Conditional branch without a matching condition in the early IR in unpack (JCC_1, build -Os, x86_64-pc-linux-gnu). Check whether the condition can depend on a secret."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mask.c"
+                },
+                "region": {
+                  "startLine": 6,
+                  "startColumn": 30
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "ctgrep/v1": "129be748f201cf54729c8a93ee09b07a9953b5c1a4d15f329da49621c8d3de5a"
+          }
+        }
+      ],
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ]
+    }
+  ]
+}

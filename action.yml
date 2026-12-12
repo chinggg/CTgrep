@@ -1,0 +1,138 @@
+name: CTgrep
+description: Review conditional branches and memory addresses introduced by Clang or GCC
+inputs:
+  mode:
+    description: Use ci to compare commits or scan for an existing build. A saved baseline selects scan by default.
+  directory:
+    description: Project directory relative to the checkout
+    default: .
+  base:
+    description: Override the PR, merge queue or push base in ci mode
+  head:
+    description: Git revision for the candidate build in ci mode
+    default: HEAD
+  baseline:
+    description: Previous inventory.json or scan directory for scan mode
+  cc:
+    description: Optional C compiler override. Defaults to the project's compiler.
+  cxx:
+    description: C++ compiler override, inferred from cc when omitted
+  configure:
+    description: Trusted shell command to prepare each build
+  build:
+    description: Optional shell command. CTgrep detects common build systems by default.
+  compdb:
+    description: Select a compilation database or Ninja directory when several builds exist
+  levels:
+    description: Extra optimization levels separated by spaces, for example O1 O3 Os
+  jobs:
+    description: Number of concurrent analysis jobs
+  trace:
+    description: Trace new sites through compiler passes, true or false (defaults to true in ci)
+  fail-on:
+    description: Use new to fail on new sites or never for advisory findings. Analysis errors always fail.
+  artifact-name:
+    description: Name for the reports artifact. Use a distinct name per matrix job or an empty string to skip.
+    default: ctgrep
+outputs:
+  status:
+    description: One of pass, review, regression, incomplete or error
+    value: ${{ steps.run.outputs.status }}
+  new:
+    description: Number of sites to review
+    value: ${{ steps.run.outputs.new }}
+  report:
+    description: Path to report.json
+    value: ${{ steps.run.outputs.dir }}/report.json
+  sarif:
+    description: Path to report.sarif
+    value: ${{ steps.run.outputs.dir }}/report.sarif
+  inventory:
+    description: Path to inventory.json
+    value: ${{ steps.run.outputs.dir }}/inventory.json
+  summary:
+    description: Path to summary.md
+    value: ${{ steps.run.outputs.dir }}/summary.md
+runs:
+  using: composite
+  steps:
+    - name: Run CTgrep
+      id: run
+      shell: bash
+      env:
+        CTGREP_INPUT_MODE: ${{ inputs.mode }}
+        CTGREP_INPUT_PROJECT: ${{ inputs.directory }}
+        CTGREP_INPUT_BASE: ${{ inputs.base }}
+        CTGREP_INPUT_HEAD_REV: ${{ inputs.head }}
+        CTGREP_INPUT_BASELINE: ${{ inputs.baseline }}
+        CTGREP_INPUT_DRIVER_C: ${{ inputs.cc }}
+        CTGREP_INPUT_DRIVER_CXX: ${{ inputs.cxx }}
+        CTGREP_INPUT_CONFIGURE_CMD: ${{ inputs.configure }}
+        CTGREP_INPUT_BUILD_CMD: ${{ inputs.build }}
+        CTGREP_INPUT_DATABASE: ${{ inputs.compdb }}
+        CTGREP_INPUT_LEVELS: ${{ inputs.levels }}
+        CTGREP_INPUT_JOBS: ${{ inputs.jobs }}
+        CTGREP_INPUT_TRACE: ${{ inputs.trace }}
+        CTGREP_INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        work=$(mktemp -d "$RUNNER_TEMP/ctgrep.XXXXXXXX")
+        python3 -m venv "$work/venv"
+        "$work/venv/bin/python" -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
+        mode="${CTGREP_INPUT_MODE:-ci}"
+        if [[ -z "$CTGREP_INPUT_MODE" && -n "$CTGREP_INPUT_BASELINE" ]]; then mode=scan; fi
+        args=("$mode" -C "$CTGREP_INPUT_PROJECT" -o "$work/out")
+        case "$mode" in
+          ci)
+            if [[ -n "$CTGREP_INPUT_BASELINE" ]]; then echo "::error::Use mode scan with baseline"; exit 2; fi
+            if [[ -n "$CTGREP_INPUT_BASE" ]]; then args+=(--base "$CTGREP_INPUT_BASE"); fi
+            args+=(--head "$CTGREP_INPUT_HEAD_REV")
+            ;;
+          scan) if [[ -n "$CTGREP_INPUT_BASELINE" ]]; then args+=(--baseline "$CTGREP_INPUT_BASELINE"); fi ;;
+          *) echo "::error::Use mode ci or scan"; exit 2 ;;
+        esac
+        if [[ -n "$CTGREP_INPUT_DRIVER_C" ]]; then args+=(--cc "$CTGREP_INPUT_DRIVER_C"); fi
+        if [[ -n "$CTGREP_INPUT_DRIVER_CXX" ]]; then args+=(--cxx "$CTGREP_INPUT_DRIVER_CXX"); fi
+        if [[ -n "$CTGREP_INPUT_CONFIGURE_CMD" ]]; then args+=(--configure "$CTGREP_INPUT_CONFIGURE_CMD"); fi
+        if [[ -n "$CTGREP_INPUT_BUILD_CMD" ]]; then args+=(--build "$CTGREP_INPUT_BUILD_CMD"); fi
+        if [[ -n "$CTGREP_INPUT_DATABASE" ]]; then args+=(--compdb "$CTGREP_INPUT_DATABASE"); fi
+        if [[ -n "$CTGREP_INPUT_JOBS" ]]; then args+=(--jobs "$CTGREP_INPUT_JOBS"); fi
+        if [[ -n "$CTGREP_INPUT_FAIL_ON" ]]; then args+=(--fail-on "$CTGREP_INPUT_FAIL_ON"); fi
+        if [[ -n "$CTGREP_INPUT_LEVELS" ]]; then
+          read -r -a levels <<< "$CTGREP_INPUT_LEVELS"
+          args+=(--levels "${levels[@]}")
+        fi
+        case "$CTGREP_INPUT_TRACE" in
+          true) args+=(--trace) ;;
+          false) args+=(--no-trace) ;;
+          '') ;;
+          *) echo "::error::Use true or false for trace"; exit 2 ;;
+        esac
+        code=0
+        "$work/venv/bin/ctgrep" "${args[@]}" || code=$?
+        if [[ ! -s "$work/out/summary.md" ]]; then exit 2; fi
+        cat "$work/out/summary.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "dir=$work/out" >> "$GITHUB_OUTPUT"
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+        python3 - "$work/out/report.json" >> "$GITHUB_OUTPUT" <<'PY'
+        import json, sys
+        with open(sys.argv[1]) as file:
+            data = json.load(file)
+        print("status=" + data["status"])
+        print("new=" + str(len(data["new"])))
+        PY
+    - name: Save review reports
+      if: inputs.artifact-name != ''
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact-name }}
+        if-no-files-found: error
+        path: |
+          ${{ steps.run.outputs.dir }}/summary.md
+          ${{ steps.run.outputs.dir }}/report.json
+          ${{ steps.run.outputs.dir }}/report.sarif
+          ${{ steps.run.outputs.dir }}/inventory.json
+    - name: Enforce review policy
+      shell: bash
+      env:
+        CODE: ${{ steps.run.outputs.code }}
+      run: exit "$CODE"

@@ -1,0 +1,18 @@
+
+unpack [build, x86_64-pc-linux-gnu]
+  bb.0 -                            -              renamable $eax = XOR32rr undef $eax(tied-def 0), undef $eax, implicit-def dead $eflags, implicit-def $rax
+  bb.1 -                            -              renamable $ecx = XOR32rr undef $ecx(tied-def 0), undef $ecx, implicit-def dead $eflags, implicit-def $rcx
+  bb.2 mask.c:5:32                  other          renamable $r8d = MOVZX32rm8 renamable $rsi, 1, renamable $rax, 0, $noreg, debug-instr-number 4, debug-location !42 :: (load (s8) from %ir.sunkaddr, !tbaa !43); mask.c:5:32
+  bb.2 -                            -              renamable $edx = XOR32rr undef $edx(tied-def 0), undef $edx, implicit-def dead $eflags
+  bb.2 mask.c:6:35                  other          BT32rr killed renamable $r8d, renamable $ecx, implicit-def $eflags, debug-location !47; mask.c:6:35
+  bb.2 mask.c:6:30                  other    cjump JCC_1 %bb.4, 3, implicit $eflags, debug-location !48; mask.c:6:30
+  bb.3 -                            -              renamable $edx = MOV32ri 1665
+  bb.4 mask.c:6:28                  other          MOV16mr renamable $rdi, 2, renamable $rcx, 0, $noreg, renamable $dx, implicit killed $edx, debug-location !49 :: (store (s16) into %ir.scevgep1, !tbaa !50); mask.c:6:28
+  bb.4 mask.c:4:37                  control        renamable $rcx = nuw nsw INC64r killed renamable $rcx(tied-def 0), implicit-def dead $eflags, debug-instr-number 2, debug-location !52; mask.c:4:37
+  bb.4 mask.c:4:32                  control        CMP64ri32 renamable $rcx, 8, implicit-def $eflags, debug-location !53; mask.c:4:32
+  bb.4 mask.c:4:9                   control        JCC_1 %bb.2, 5, implicit $eflags, debug-location !35; mask.c:4:9
+  bb.5 mask.c:3:34                  control        renamable $rax = nuw nsw INC64r killed renamable $rax(tied-def 0), implicit-def dead $eflags, debug-instr-number 5, debug-location !37; mask.c:3:34
+  bb.5 mask.c:3:5                   control        renamable $rdi = ADD64ri32 killed renamable $rdi(tied-def 0), 16, implicit-def dead $eflags, debug-location !33; mask.c:3:5
+  bb.5 mask.c:3:28                  control        CMP64ri32 renamable $rax, 32, implicit-def $eflags, debug-location !38; mask.c:3:28
+  bb.5 mask.c:3:5                   control        JCC_1 %bb.1, 5, implicit $eflags, debug-location !33; mask.c:3:5
+  bb.6 mask.c:9:1                   other          RET64 debug-location !36; mask.c:9:1
