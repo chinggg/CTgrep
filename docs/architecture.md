@@ -96,6 +96,10 @@ additional operands. The walk stops at memory accesses and calls.
 [codegen.cpp](../src/ctgrep/native/codegen.cpp) uses the target's instruction
 selection and machine passes, then observes the final `MachineFunction`
 in place of emitting assembly for this private invocation.
+It leaves out the MachineOutliner, which runs by default at `-Oz` on
+AArch64 and RISC-V. That pass copies repeated instruction sequences
+unchanged into new functions but drops their source locations, so the
+observer reads each sequence where the compiler produced it.
 
 | Compiler | How the back end is reached |
 | --- | --- |
