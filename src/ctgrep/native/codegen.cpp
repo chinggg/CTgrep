@@ -349,13 +349,23 @@ char Observe::ID;
 struct Pipeline : legacy::PassManager {
   bool Trace = std::getenv("CTGREP_TRACE");
   void add(Pass *P) override {
+    StringRef Argument;
+    if (auto *Info =
+            PassRegistry::getPassRegistry()->getPassInfo(P->getPassID()))
+      Argument = Info->getPassArgument();
+    // The MachineOutliner moves repeated instruction sequences unchanged into
+    // new functions without source locations. A selection and the address it
+    // forms can end up on either side of a call. Observe the code before
+    // outlining, where each sequence keeps its function and locations.
+    if (Argument == "machine-outliner") {
+      delete P;
+      return;
+    }
     if (!Trace || P->getPassKind() != PT_Function)
       return PassManager::add(P);
     std::string Name = P->getPassName().str();
-    if (auto *Info =
-            PassRegistry::getPassRegistry()->getPassInfo(P->getPassID()))
-      if (!Info->getPassArgument().empty())
-        Name += (" (" + Info->getPassArgument() + ")").str();
+    if (!Argument.empty())
+      Name += (" (" + Argument + ")").str();
     PassManager::add(P);
     PassManager::add(new Observe(std::move(Name)));
   }

@@ -1,7 +1,9 @@
 """The two oracles on real snippets (most from the paper's ground truth), compiled by a real clang."""
 
+import subprocess
+
 import pytest
-from helpers import X86, analyze, cross, needs_clang, where
+from helpers import CLANG, X86, analyze, cross, needs_clang, snippet, where
 
 pytestmark = needs_clang
 CMOV_TO_BRANCH = ["-mllvm", "--x86-cmov-converter-force-all"]
@@ -97,3 +99,24 @@ def test_select_merged_into_a_source_branch():
 def test_selected_address_across_instruction_sets(target):
     findings, _ = analyze("bearssl-modpow_opt-x8664.c", ["-O1", *cross(target)])
     assert ("br_i62_modpow_opt", 26, 31) in where(findings, "mmem")
+
+
+@pytest.mark.parametrize(
+    "target",
+    [["aarch64-linux-gnu"], ["riscv64-linux-gnu", "-march=rv64gc_zicond"]],
+    ids=["aarch64", "riscv64-zicond"],
+)
+def test_machine_outliner_keeps_selected_addresses(target):
+    # At -Oz the MachineOutliner moves the load (AArch64) or the selection (RISC-V)
+    # into OUTLINED_FUNCTION_N without source locations. Expect the sites of -Os.
+    flags = [*cross(target[0]), *target[1:]]
+    src = snippet("outlined-selected-load.c")
+    asm = subprocess.run(
+        [CLANG, "-Oz", *flags, "-g", "-S", "-o", "-", src], capture_output=True, text=True, check=True
+    ).stdout
+    assert "OUTLINED_FUNCTION_" in asm
+    small, _ = analyze(src.name, ["-Os", *flags])
+    smallest, _ = analyze(src.name, ["-Oz", *flags])
+    assert {"index0", "index1", "index2"} <= {f for f, _, _ in where(small, "mmem")}
+    assert where(smallest, "mmem") == where(small, "mmem")
+    assert not {f for f, _, _ in where(smallest) if f.startswith("value")}
